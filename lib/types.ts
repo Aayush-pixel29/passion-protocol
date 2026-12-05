@@ -78,7 +78,57 @@ export type Profile = {
   bio?: string | null;
   contact_url?: string | null;
   payment_link?: string | null;
+  college_name?: string | null;
+  city?: string | null;
+  graduation_year?: string | null;
+  college_verified?: boolean;
   onboarding_complete: boolean;
+};
+
+export const HACKATHON_ROLES = [
+  "Frontend",
+  "Backend",
+  "Full-Stack",
+  "AI / ML",
+  "UI / UX Design",
+  "Mobile",
+  "Hardware / IoT",
+  "Pitch & Biz",
+] as const;
+
+export type HackathonEvent = {
+  id: string;
+  title: string;
+  city: string;
+  college_name: string | null;
+  mode: "in_person" | "online" | "hybrid";
+  event_date: string | null;
+  max_team_size: number;
+  registration_url: string | null;
+  description: string | null;
+  created_by: string;
+  created_at: string;
+  is_sample?: boolean;
+};
+
+export type SquadPost = {
+  id: string;
+  event_id: string;
+  leader_id: string;
+  team_name: string;
+  roles_needed: string[];
+  slots_open: number;
+  pitch: string;
+  status: "open" | "filled";
+  created_at: string;
+  leader?: {
+    id: string;
+    codename: string;
+    college_name?: string | null;
+    city?: string | null;
+    linkedin_url?: string | null;
+    college_verified?: boolean;
+  } | null;
 };
 
 export function isValidCategory(value: string): boolean {

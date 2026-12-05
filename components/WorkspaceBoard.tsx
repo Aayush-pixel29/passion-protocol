@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import type { WorkspaceFile, WorkspaceEmbed, WorkspaceTask, PartnershipContract, Profile } from "@/lib/types";
 import { markContractAsPaid, createWorkspaceTask, updateWorkspaceTask, deleteWorkspaceTask } from "@/lib/actions";
+import { sanitizeHttpsUrl } from "@/lib/utils";
 import { MacOSWorkspaceSidebar } from "./workspace/MacOSWorkspaceSidebar";
 import { WorkspaceSearchModal } from "./workspace/WorkspaceSearchModal";
 import {
@@ -264,14 +265,9 @@ export function WorkspaceBoard({
     if (!url) return;
     setError("");
 
-    try {
-      const parsedUrl = new URL(url);
-      if (parsedUrl.protocol !== "https:") {
-        setError("Only HTTPS URLs are allowed.");
-        return;
-      }
-    } catch {
-      setError("Invalid URL format.");
+    const safeUrl = sanitizeHttpsUrl(url);
+    if (!safeUrl) {
+      setError("Only valid https:// URLs are allowed.");
       return;
     }
 
@@ -281,7 +277,7 @@ export function WorkspaceBoard({
         contract_id: contractId,
         added_by: currentUserId,
         embed_type: type,
-        url,
+        url: safeUrl,
         title: `${type.toUpperCase()} Hub Link`,
       })
       .select("*")

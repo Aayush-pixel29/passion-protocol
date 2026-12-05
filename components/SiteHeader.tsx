@@ -2,7 +2,7 @@ import Link from "next/link";
 import { signOut } from "@/lib/actions";
 
 type Props = {
-  current: "discover" | "dashboard" | "profile" | "messages" | "workspaces" | "notifications" | "about" | "pricing" | "scoring" | "none";
+  current: "discover" | "events" | "dashboard" | "profile" | "messages" | "workspaces" | "notifications" | "about" | "pricing" | "scoring" | "none";
   signedIn: boolean;
 };
 
@@ -41,6 +41,13 @@ export function SiteHeader({ current, signedIn }: Props) {
                 aria-current={current === "discover" ? "page" : undefined}
               >
                 Discover
+              </Link>
+              <Link 
+                href="/events" 
+                className={current === "events" ? "active" : ""}
+                aria-current={current === "events" ? "page" : undefined}
+              >
+                Events
               </Link>
               <Link 
                 href="/dashboard" 
@@ -90,6 +97,12 @@ export function SiteHeader({ current, signedIn }: Props) {
             </>
           ) : (
             <>
+              <Link 
+                href="/events" 
+                className={current === "events" ? "active" : ""}
+              >
+                Events
+              </Link>
               <Link 
                 href="/how-scoring-works" 
                 className={current === "scoring" ? "active" : ""}

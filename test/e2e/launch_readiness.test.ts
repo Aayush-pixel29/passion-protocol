@@ -11,7 +11,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, test, assert } from './test_framework';
+import { describe, test, assert, runSuites } from './test_framework';
+import { sanitizeHttpsUrl, isCollegeEmail } from '../../lib/utils';
 
 const ROOT_DIR = path.resolve(__dirname, '../..');
 
@@ -134,4 +135,67 @@ describe('Launch-Readiness Regression Suite', () => {
     assert.ok(card.includes('No Proof Link Yet'), 'ExpandableProfileCard must flag missing proof links');
     assert.ok(card.includes('4D Self-Reported'), 'ExpandableProfileCard must mark 4D scores honestly as Self-Reported');
   });
+
+  test('LR-11: Public profile selects exclude phone_number and stripe_account_id', () => {
+    const dataTs = readRel('lib/data.ts');
+    const selectSection = dataTs.slice(
+      dataTs.indexOf('const BASE_PROFILE_SELECT'),
+      dataTs.indexOf('export async function getSessionUser')
+    );
+
+    assert.ok(!selectSection.includes('phone_number'), 'BASE_PROFILE_SELECT must not expose phone_number');
+    assert.ok(!selectSection.includes('stripe_account_id'), 'BASE_PROFILE_SELECT must not expose stripe_account_id');
+  });
+
+  test('LR-12: Migration 013 isolates profile_private and user_blocks with RLS and scrubs PII', () => {
+    const sql013 = readRel('supabase/migrations/013_security_hardening_and_blocks.sql');
+
+    assert.ok(sql013.includes('create table if not exists public.profile_private'));
+    assert.ok(sql013.includes('create table if not exists public.user_blocks'));
+    assert.ok(sql013.includes('alter table public.profile_private enable row level security'));
+    assert.ok(sql013.includes('alter table public.user_blocks enable row level security'));
+    assert.ok(sql013.includes('set phone_number = null'));
+  });
+
+  test('LR-13: sanitizeHttpsUrl blocks XSS schemes and isCollegeEmail detects academic domains', () => {
+    assert.strictEqual(sanitizeHttpsUrl('javascript:alert(1)'), null);
+    assert.strictEqual(sanitizeHttpsUrl('data:text/html,<script>alert(1)</script>'), null);
+    assert.strictEqual(sanitizeHttpsUrl('http://insecure.com/foo'), null);
+    assert.strictEqual(sanitizeHttpsUrl('github.com/aayush'), 'https://github.com/aayush');
+    assert.strictEqual(sanitizeHttpsUrl('https://devfolio.co/hack'), 'https://devfolio.co/hack');
+
+    assert.strictEqual(isCollegeEmail('student@iitb.ac.in'), true);
+    assert.strictEqual(isCollegeEmail('builder@mit.edu'), true);
+    assert.strictEqual(isCollegeEmail('random@gmail.com'), false);
+  });
+
+  test('LR-14: next.config.ts enforces Content-Security-Policy header', () => {
+    const nextConfig = readRel('next.config.ts');
+    assert.ok(nextConfig.includes('Content-Security-Policy'), 'next.config.ts must define Content-Security-Policy');
+    assert.ok(nextConfig.includes("object-src 'none'"), 'CSP must disallow plugins/object-src');
+  });
+
+  test('LR-15: College & City Events Hub and Migration 014 are wired cleanly', () => {
+    const sql014 = readRel('supabase/migrations/014_college_city_events_squads.sql');
+    const eventsPage = readRel('app/events/page.tsx');
+    const eventsHub = readRel('components/EventsHub.tsx');
+    const header = readRel('components/SiteHeader.tsx');
+
+    assert.ok(sql014.includes('create table if not exists public.hackathon_events'));
+    assert.ok(sql014.includes('create table if not exists public.squad_posts'));
+    assert.ok(eventsPage.includes('EventsHub'));
+    assert.ok(eventsHub.includes('createHackathonEvent'));
+    assert.ok(eventsHub.includes('createSquadPost'));
+    assert.ok(header.includes('href="/events"'));
+  });
 });
+
+if (
+  process.argv[1] &&
+  !process.argv[1].includes('runner.ts') &&
+  process.argv[1].replace(/\\/g, '/').endsWith('launch_readiness.test.ts')
+) {
+  runSuites().then((stats) => {
+    if (stats.failedTests > 0) process.exit(1);
+  });
+}

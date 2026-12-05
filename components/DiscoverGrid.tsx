@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
-import { sendConnect, respondToConnect } from "@/lib/actions";
+import { sendConnect, respondToConnect, blockUser } from "@/lib/actions";
 import { AvatarSVG } from "./Avatar";
 import { formatRoleWithIcon, type Profile, type VibeAnswers, type ConnectState } from "@/lib/types";
 import { ExpandableProfileCard } from "./watermelon/expandable-event-card";
@@ -19,7 +19,17 @@ export type DiscoverCard = {
   reciprocalMatch?: boolean;
 };
 
-export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; allCategories: string[] }) {
+export function DiscoverGrid({
+  cards,
+  allCategories,
+  myCollege = null,
+  myCity = null,
+}: {
+  cards: DiscoverCard[];
+  allCategories: string[];
+  myCollege?: string | null;
+  myCity?: string | null;
+}) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [local, setLocal] = useState(cards);
   const [error, setError] = useState("");
@@ -30,6 +40,7 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
   const [searchQuery, setSearchQuery] = useState("");
   const [showReciprocalOnly, setShowReciprocalOnly] = useState(false);
   const [showProofOnly, setShowProofOnly] = useState(false);
+  const [showLocalOnly, setShowLocalOnly] = useState(false);
   const [showProModal, setShowProModal] = useState<string | null>(null);
 
   const filtered = local.filter((c) => {
@@ -37,12 +48,23 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
     if (categoryFilter !== "all" && c.profile.industry_category !== categoryFilter) return false;
     if (showReciprocalOnly && !c.reciprocalMatch) return false;
     if (showProofOnly && !c.profile.linkedin_url?.trim()) return false;
+    if (showLocalOnly && (myCollege || myCity)) {
+      const sameCollege = Boolean(
+        myCollege && c.profile.college_name && c.profile.college_name.toLowerCase() === myCollege.toLowerCase()
+      );
+      const sameCity = Boolean(
+        myCity && c.profile.city && c.profile.city.toLowerCase() === myCity.toLowerCase()
+      );
+      if (!sameCollege && !sameCity) return false;
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchesSearch = 
         c.profile.codename.toLowerCase().includes(q) ||
         (c.profile.professional_title || "").toLowerCase().includes(q) ||
         (c.profile.industry_category || "").toLowerCase().includes(q) ||
+        (c.profile.college_name || "").toLowerCase().includes(q) ||
+        (c.profile.city || "").toLowerCase().includes(q) ||
         (c.profile.bio || "").toLowerCase().includes(q);
       if (!matchesSearch) return false;
     }
@@ -64,6 +86,15 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
   function skip(id: string) {
     setError("");
     setHidden((prev) => new Set(prev).add(id));
+  }
+
+  function handleBlock(id: string, reason?: string) {
+    setError("");
+    setHidden((prev) => new Set(prev).add(id));
+    startTransition(async () => {
+      const res = await blockUser(id, reason);
+      if (res.error) setError(res.error);
+    });
   }
 
   function connect(id: string) {
@@ -167,6 +198,26 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
             >
               {showProofOnly ? "✓ Proof Linked Only" : "🛡️ Proof Linked Only"}
             </button>
+
+            {(myCollege || myCity) && (
+              <button
+                type="button"
+                onClick={() => setShowLocalOnly(!showLocalOnly)}
+                style={{
+                  padding: "9px 18px",
+                  borderRadius: "9999px",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  background: showLocalOnly ? "rgba(99, 102, 241, 0.12)" : "var(--surface-inset, #f4f3ee)",
+                  border: `1px solid ${showLocalOnly ? "rgba(99, 102, 241, 0.45)" : "var(--stroke, #e5e3db)"}`,
+                  color: showLocalOnly ? "var(--accent-2, #8b5cf6)" : "var(--muted, #4b5563)",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                {showLocalOnly ? "✓ Same College / City" : "🎓 Same College / City"}
+              </button>
+            )}
 
             {/* In-Line Pro Filter Trigger */}
             <button
@@ -301,13 +352,13 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 16 }}>⚡</span>
+            <span style={{ fontSize: 16 }}>🎓</span>
             <span>
-              <strong>Pro Matchmaker</strong>: Get verified placement &amp; 50% lower settlement fees on milestone payouts.
+              <strong>100% Free for Students &amp; Hackathon Squads</strong>: Find teammates by college, city, and missing roles.
             </span>
           </div>
           <Link
-            href="/pricing"
+            href="/events"
             style={{
               color: "var(--accent, #ff3d6e)",
               fontWeight: 700,
@@ -317,7 +368,7 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
               gap: 4,
             }}
           >
-            <span>View Pro Plans (from $7.99/mo)</span>
+            <span>Browse City &amp; College Hackathons</span>
             <span>&rarr;</span>
           </Link>
         </div>
@@ -347,7 +398,10 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
                 subtitle={formatRoleWithIcon(card.profile.industry_category, card.profile.professional_title)}
                 description={card.profile.bio || undefined}
                 score={card.score}
-                location={card.profile.location || "Remote / Global"}
+                location={card.profile.city || card.profile.location || "Remote / Global"}
+                collegeName={card.profile.college_name}
+                city={card.profile.city}
+                collegeVerified={card.profile.college_verified}
                 githubUrl={card.profile.linkedin_url || undefined}
                 languages={card.profile.spoken_languages?.length ? card.profile.spoken_languages : ["English"]}
                 categories={[card.profile.industry_category || "Software & IT"]}
@@ -357,6 +411,7 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
                 connectStatus={card.connectStatus}
                 isPending={pending}
                 onConnect={() => connect(card.profile.id)}
+                onBlock={(reason) => handleBlock(card.profile.id, reason)}
                 avatarComponent={<AvatarSVG name={card.profile.codename} size={48} />}
                 footerAction={
                   <div style={{ display: "flex", gap: "10px", width: "100%" }}>

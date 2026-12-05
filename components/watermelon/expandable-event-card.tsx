@@ -39,6 +39,10 @@ export interface ExpandableProfileCardProps {
   content?: React.ReactNode;
   footerAction?: React.ReactNode;
   onConnect?: () => void;
+  onBlock?: (reason?: string) => void;
+  collegeName?: string | null;
+  city?: string | null;
+  collegeVerified?: boolean;
   connectStatus?: string;
   isPending?: boolean;
 }
@@ -92,10 +96,15 @@ export function ExpandableProfileCard({
   content,
   footerAction,
   onConnect,
+  onBlock,
+  collegeName,
+  city,
+  collegeVerified = false,
   connectStatus = "none",
   isPending = false,
 }: ExpandableProfileCardProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
   const isHighSynergy = score >= 90;
   const proof = getProofBadge(githubUrl || websiteUrl);
 
@@ -213,6 +222,40 @@ export function ExpandableProfileCard({
 
         {/* 4D Working Rhythm Wave Graph */}
         <VibeGraph vibe={vibe} variant="wave" height={70} />
+
+        {/* Campus & City Signal */}
+        {(collegeName || city || collegeVerified) && (
+          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+            <span
+              style={{
+                padding: "3px 9px",
+                borderRadius: "9999px",
+                background: "rgba(99, 102, 241, 0.1)",
+                border: "1px solid rgba(99, 102, 241, 0.25)",
+                color: "var(--accent-2)",
+                fontSize: "11px",
+                fontWeight: 700,
+              }}
+            >
+              🎓 {[collegeName, city].filter(Boolean).join(" · ")}
+            </span>
+            {collegeVerified && (
+              <span
+                style={{
+                  padding: "3px 9px",
+                  borderRadius: "9999px",
+                  background: "rgba(16, 185, 129, 0.12)",
+                  border: "1px solid rgba(16, 185, 129, 0.3)",
+                  color: "#059669",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                }}
+              >
+                ✓ Campus Verified
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Trust Signal Row: Proof-of-Work vs Self-Reported 4D */}
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
@@ -574,29 +617,67 @@ export function ExpandableProfileCard({
 
                   {content && <div>{content}</div>}
 
-                  {/* Direct Connect / Dismiss Action */}
-                  <div style={{ marginTop: "auto", display: "flex", gap: "12px", paddingTop: "16px", borderTop: "1px solid var(--stroke)" }}>
-                    <button
-                      type="button"
-                      className="outline-btn"
-                      style={{ flex: 1, padding: "12px" }}
-                      onClick={() => setIsOpen(false)}
-                    >
-                      Close View
-                    </button>
-                    {onConnect && connectStatus === "none" && (
+                  {/* Direct Connect / Dismiss / Safety Action */}
+                  <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "10px", paddingTop: "16px", borderTop: "1px solid var(--stroke)" }}>
+                    <div style={{ display: "flex", gap: "12px" }}>
                       <button
                         type="button"
-                        className="primary-btn"
-                        style={{ flex: 1.5, padding: "12px", fontSize: "14px" }}
-                        disabled={isPending}
-                        onClick={() => {
-                          onConnect();
-                          setIsOpen(false);
-                        }}
+                        className="outline-btn"
+                        style={{ flex: 1, padding: "12px" }}
+                        onClick={() => setIsOpen(false)}
                       >
-                        {isPending ? "Transmitting Signal…" : `⚡ Connect with ${title}`}
+                        Close View
                       </button>
+                      {onConnect && connectStatus === "none" && (
+                        <button
+                          type="button"
+                          className="primary-btn"
+                          style={{ flex: 1.5, padding: "12px", fontSize: "14px" }}
+                          disabled={isPending}
+                          onClick={() => {
+                            onConnect();
+                            setIsOpen(false);
+                          }}
+                        >
+                          {isPending ? "Transmitting Signal…" : `⚡ Connect with ${title}`}
+                        </button>
+                      )}
+                    </div>
+
+                    {onBlock && (
+                      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "8px" }}>
+                        {!confirmBlock ? (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmBlock(true)}
+                            style={{ background: "none", border: "none", color: "var(--dim)", fontSize: "11.5px", fontWeight: 600, cursor: "pointer", padding: "4px" }}
+                          >
+                            Report / Block user
+                          </button>
+                        ) : (
+                          <>
+                            <span style={{ fontSize: "11.5px", color: "var(--muted)" }}>Hide &amp; block {title}?</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onBlock("Reported from Discover");
+                                setConfirmBlock(false);
+                                setIsOpen(false);
+                              }}
+                              style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)", fontSize: "11.5px", fontWeight: 700, borderRadius: "6px", padding: "4px 10px", cursor: "pointer" }}
+                            >
+                              Confirm Block
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmBlock(false)}
+                              style={{ background: "none", border: "none", color: "var(--muted)", fontSize: "11.5px", cursor: "pointer", padding: "4px" }}
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

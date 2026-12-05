@@ -3,8 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { type ConnectState, type Message, type PartnershipContract, type PartnershipStatus, type WorkspaceTask } from "@/lib/types";
+import {
+  type ConnectState,
+  type HackathonEvent,
+  type Message,
+  type PartnershipContract,
+  type PartnershipStatus,
+  type SquadPost,
+  type WorkspaceTask,
+} from "@/lib/types";
 import { stripe } from "@/lib/stripe";
+import { isCollegeEmail, sanitizeHttpsUrl } from "@/lib/utils";
 import { z } from "zod";
 
 const vibeSchema = z.object({
@@ -70,11 +79,19 @@ export async function saveOnboarding(formData: FormData): Promise<{ error: strin
   const rawName = String(formData.get("codename") ?? "").trim();
   const codename = rawName.replace(/\s+/g, "_").toUpperCase();
   
-  // Identity fields
+  // Identity fields (never store phone_number publicly — data minimization)
   const full_name = String(formData.get("full_name") ?? "").trim() || null;
   const location = String(formData.get("location") ?? "").trim() || null;
-  const phone_number = String(formData.get("phone_number") ?? "").trim() || null;
-  const linkedin_url = String(formData.get("linkedin_url") ?? "").trim() || null;
+  const rawLinkedin = String(formData.get("linkedin_url") ?? "").trim();
+  const linkedin_url = rawLinkedin ? sanitizeHttpsUrl(rawLinkedin) : null;
+  if (rawLinkedin && !linkedin_url) {
+    return { error: "Proof-of-Work link must be a valid https:// URL." };
+  }
+
+  const college_name = String(formData.get("college_name") ?? "").trim().slice(0, 100) || null;
+  const city = String(formData.get("city") ?? "").trim().slice(0, 80) || null;
+  const graduation_year = String(formData.get("graduation_year") ?? "").trim().slice(0, 10) || null;
+  const college_verified = isCollegeEmail(user.email);
   
   const rawLangs = String(formData.get("spoken_languages") ?? "").trim();
   const spoken_languages = rawLangs ? rawLangs.split(",").map(l => l.trim()).filter(Boolean) : [];
@@ -91,7 +108,8 @@ export async function saveOnboarding(formData: FormData): Promise<{ error: strin
   const bioRaw = String(formData.get("bio") ?? "").trim();
   const bio = bioRaw ? bioRaw.slice(0, 280) : null;
   const contactUrlRaw = String(formData.get("contactUrl") ?? "").trim();
-  const contactUrl = contactUrlRaw ? contactUrlRaw.slice(0, 200) : null;
+  const sanitizedContact = contactUrlRaw ? sanitizeHttpsUrl(contactUrlRaw) : null;
+  const contactUrl = sanitizedContact ? sanitizedContact.slice(0, 200) : null;
 
   if (!CODENAME_RE.test(codename)) {
     return { error: "Codename must be 2–32 letters, numbers, or underscores." };
@@ -109,12 +127,12 @@ export async function saveOnboarding(formData: FormData): Promise<{ error: strin
     return { error: "Set every vibe slider." };
   }
 
-  const { error: profileError } = await supabase.from("profiles").upsert({
+  const baseProfilePayload = {
     id: user.id,
     codename,
     full_name,
     location,
-    phone_number,
+    phone_number: null,
     linkedin_url,
     spoken_languages,
     industry_category,
@@ -124,7 +142,20 @@ export async function saveOnboarding(formData: FormData): Promise<{ error: strin
     intent_filter,
     bio,
     onboarding_complete: true,
+  };
+
+  let { error: profileError } = await supabase.from("profiles").upsert({
+    ...baseProfilePayload,
+    college_name,
+    city,
+    graduation_year,
+    college_verified,
   });
+
+  if (profileError && (profileError.code === "42703" || profileError.message.includes("college_name"))) {
+    const fallbackRes = await supabase.from("profiles").upsert(baseProfilePayload);
+    profileError = fallbackRes.error;
+  }
 
   if (profileError) {
     if (profileError.code === "23505") {
@@ -461,7 +492,7 @@ export async function createCheckoutSession(contractId: string): Promise<{ error
 
   const { data: contract, error: contractError } = await supabase
     .from("partnership_contracts")
-    .select("*, profiles!partnership_contracts_proposed_to_fkey(stripe_account_id)")
+    .select("*")
     .eq("id", contractId)
     .single();
 
@@ -469,17 +500,15 @@ export async function createCheckoutSession(contractId: string): Promise<{ error
   if (contract.status !== "accepted") return { error: "Contract must be accepted first." };
   if (contract.payment_status === "paid") return { error: "Contract is already paid." };
 
-  // Determine who the recipient is. Usually it's the proposer receiving money from the acceptor, or vice versa.
-  // For simplicity, we assume the person calling this function is the payer, and the other party is the recipient.
   const recipientId = contract.proposed_by === user.id ? contract.proposed_to : contract.proposed_by;
 
-  const { data: recipientProfile } = await supabase
-    .from("profiles")
+  const { data: recipientPrivate } = await supabase
+    .from("profile_private")
     .select("stripe_account_id")
-    .eq("id", recipientId)
-    .single();
+    .eq("user_id", recipientId)
+    .maybeSingle();
 
-  if (!recipientProfile?.stripe_account_id) {
+  if (!recipientPrivate?.stripe_account_id) {
     return { error: "The partner has not set up their Stripe account to receive payments." };
   }
 
@@ -510,7 +539,7 @@ export async function createCheckoutSession(contractId: string): Promise<{ error
       payment_intent_data: {
         application_fee_amount: applicationFeeAmount,
         transfer_data: {
-          destination: recipientProfile.stripe_account_id,
+          destination: recipientPrivate.stripe_account_id,
         },
       },
       metadata: {
@@ -533,12 +562,16 @@ export async function savePaymentLink(paymentLink: string): Promise<{ error?: st
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Session expired." };
 
-  const { error } = await supabase
-    .from("profiles")
-    .update({ stripe_account_id: paymentLink })
-    .eq("id", user.id);
+  const cleaned = paymentLink.trim();
+  if (!cleaned) return { error: "Payment info cannot be empty." };
 
-  if (error) return { error: error.message };
+  const { error } = await supabase
+    .from("profile_private")
+    .upsert({ user_id: user.id, stripe_account_id: cleaned });
+
+  if (error) {
+    return { error: error.message };
+  }
   revalidatePath("/profile");
   return {};
 }
@@ -683,4 +716,152 @@ export async function deleteWorkspaceTask(
   if (error) return { error: error.message };
   revalidatePath(`/workspace/${contractId}`);
   return {};
+}
+
+export async function blockUser(
+  blockedId: string,
+  reason?: string
+): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Session expired." };
+  if (!isUuid(blockedId) || blockedId === user.id) {
+    return { error: "Invalid user." };
+  }
+
+  const { error } = await supabase.from("user_blocks").upsert(
+    {
+      blocker_id: user.id,
+      blocked_id: blockedId,
+      reason: reason?.trim().slice(0, 280) || "Reported / blocked by user",
+    },
+    { onConflict: "blocker_id,blocked_id" }
+  );
+
+  if (error) return { error: error.message };
+  revalidatePath("/discover");
+  revalidatePath("/messages");
+  revalidatePath("/events");
+  return {};
+}
+
+const eventSchema = z.object({
+  title: z.string().min(3, "Event title must be at least 3 characters.").max(120),
+  city: z.string().min(2, "City is required.").max(80),
+  college_name: z.string().max(120).optional().nullable(),
+  mode: z.enum(["in_person", "online", "hybrid"]),
+  event_date: z.string().optional().nullable(),
+  max_team_size: z.number().int().min(2).max(10),
+  description: z.string().max(600).optional().nullable(),
+});
+
+export async function createHackathonEvent(
+  formData: FormData
+): Promise<{ error?: string; event?: HackathonEvent }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Please sign in to post an event." };
+
+  const title = String(formData.get("title") ?? "").trim();
+  const city = String(formData.get("city") ?? "").trim();
+  const college_name = String(formData.get("college_name") ?? "").trim() || null;
+  const mode = String(formData.get("mode") ?? "in_person") as "in_person" | "online" | "hybrid";
+  const event_date = String(formData.get("event_date") ?? "").trim() || null;
+  const max_team_size = Number(formData.get("max_team_size") || 4);
+  const description = String(formData.get("description") ?? "").trim() || null;
+  const rawUrl = String(formData.get("registration_url") ?? "").trim();
+  const registration_url = rawUrl ? sanitizeHttpsUrl(rawUrl) : null;
+
+  if (rawUrl && !registration_url) {
+    return { error: "Registration link must be a valid https:// URL." };
+  }
+
+  const parsed = eventSchema.safeParse({
+    title,
+    city,
+    college_name,
+    mode,
+    event_date,
+    max_team_size,
+    description,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || "Invalid event details." };
+  }
+
+  const { data, error } = await supabase
+    .from("hackathon_events")
+    .insert({
+      title: parsed.data.title,
+      city: parsed.data.city,
+      college_name: parsed.data.college_name,
+      mode: parsed.data.mode,
+      event_date: parsed.data.event_date,
+      max_team_size: parsed.data.max_team_size,
+      registration_url,
+      description: parsed.data.description,
+      created_by: user.id,
+    })
+    .select("*")
+    .single();
+
+  if (error) return { error: error.message };
+  revalidatePath("/events");
+  return { event: data as HackathonEvent };
+}
+
+const squadSchema = z.object({
+  event_id: z.string().uuid("Invalid hackathon event."),
+  team_name: z.string().min(2, "Team name must be at least 2 characters.").max(80),
+  roles_needed: z.array(z.string().min(1)).min(1, "Select at least 1 role you need."),
+  slots_open: z.number().int().min(1).max(8),
+  pitch: z.string().min(10, "Pitch must be at least 10 characters.").max(400),
+});
+
+export async function createSquadPost(
+  formData: FormData
+): Promise<{ error?: string; squad?: SquadPost }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Please sign in to post a squad." };
+
+  const event_id = String(formData.get("event_id") ?? "").trim();
+  const team_name = String(formData.get("team_name") ?? "").trim();
+  const rawRoles = String(formData.get("roles_needed") ?? "").trim();
+  const roles_needed = rawRoles
+    ? rawRoles.split(",").map((r) => r.trim()).filter(Boolean)
+    : [];
+  const slots_open = Number(formData.get("slots_open") || 1);
+  const pitch = String(formData.get("pitch") ?? "").trim();
+
+  const parsed = squadSchema.safeParse({
+    event_id,
+    team_name,
+    roles_needed,
+    slots_open,
+    pitch,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message || "Invalid squad details." };
+  }
+
+  const { data, error } = await supabase
+    .from("squad_posts")
+    .insert({
+      event_id: parsed.data.event_id,
+      leader_id: user.id,
+      team_name: parsed.data.team_name,
+      roles_needed: parsed.data.roles_needed,
+      slots_open: parsed.data.slots_open,
+      pitch: parsed.data.pitch,
+      status: "open",
+    })
+    .select("*")
+    .single();
+
+  if (error) return { error: error.message };
+  revalidatePath("/events");
+  return { squad: data as SquadPost };
 }

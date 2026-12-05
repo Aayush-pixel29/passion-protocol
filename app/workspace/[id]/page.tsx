@@ -54,11 +54,20 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
     if (contract.proposed_by !== user.id && contract.proposed_to !== user.id) notFound();
 
     const partnerId = contract.proposed_by === user.id ? contract.proposed_to : contract.proposed_by;
-    const { data: partnerRow } = await supabase
-      .from("profiles")
-      .select("id, codename, full_name, professional_title, industry_category, location, bio, stripe_account_id")
-      .eq("id", partnerId)
-      .maybeSingle();
+    const [{ data: partnerRow }, partnerPrivateRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, codename, full_name, professional_title, industry_category, location, bio")
+        .eq("id", partnerId)
+        .maybeSingle(),
+      supabase
+        .from("profile_private")
+        .select("stripe_account_id")
+        .eq("user_id", partnerId)
+        .maybeSingle(),
+    ]);
+
+    const partnerStripeId = partnerPrivateRes.error ? null : partnerPrivateRes.data?.stripe_account_id ?? null;
 
     const { data: files } = await supabase
       .from("workspace_files")
@@ -88,7 +97,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
           industry_category: partnerRow.industry_category,
           location: partnerRow.location,
           bio: partnerRow.bio,
-          payment_link: partnerRow.stripe_account_id,
+          payment_link: partnerStripeId,
         }
       : {
           id: partnerId,

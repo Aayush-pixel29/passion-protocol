@@ -1,6 +1,6 @@
 import { DiscoverGrid, type DiscoverCard } from "@/components/DiscoverGrid";
 import { SiteHeader } from "@/components/SiteHeader";
-import { getOwnProfile, loadCompletedOperators } from "@/lib/data";
+import { getOwnProfile, loadBlockedUserIds, loadCompletedOperators } from "@/lib/data";
 import { rankMatches } from "@/lib/match";
 import { redirect } from "next/navigation";
 import { type ConnectState, INDUSTRY_CATEGORIES } from "@/lib/types";
@@ -16,10 +16,14 @@ export default async function DiscoverPage() {
   const [
     pool,
     { data: connects },
+    blockedIds,
   ] = await Promise.all([
     loadCompletedOperators(supabase),
     supabase.from("connect_requests").select("from_id, to_id, status").or(`from_id.eq.${user.id},to_id.eq.${user.id}`),
+    loadBlockedUserIds(supabase, user.id),
   ]);
+
+  const unblockedPool = pool.filter((row) => !blockedIds.has(row.profile.id));
 
   const ranked = rankMatches(
     { 
@@ -30,7 +34,7 @@ export default async function DiscoverPage() {
       intent_filter: profile.intent_filter ?? null,
       vibe 
     },
-    pool
+    unblockedPool
   );
 
   const statusByUser = new Map<string, ConnectState>();
@@ -107,7 +111,12 @@ export default async function DiscoverPage() {
           </div>
         </div>
 
-        <DiscoverGrid cards={cards} allCategories={allCategories} />
+        <DiscoverGrid
+          cards={cards}
+          allCategories={allCategories}
+          myCollege={profile.college_name ?? null}
+          myCity={profile.city ?? null}
+        />
       </main>
     </div>
   );

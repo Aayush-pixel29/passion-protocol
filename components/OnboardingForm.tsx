@@ -55,6 +55,8 @@ export function OnboardingForm({
   const [selectedAvatar, setSelectedAvatar] = useState(profile?.codename ?? "GhostSt");
   const [category, setCategory] = useState<IndustryCategory | "">((profile?.industry_category as IndustryCategory) ?? "Software & IT");
   const [professionalTitle, setProfessionalTitle] = useState(profile?.professional_title ?? "");
+  const [collegeName, setCollegeName] = useState(profile?.college_name ?? "");
+  const [city, setCity] = useState(profile?.city ?? "");
   const [lookingCategory, setLookingCategory] = useState<IndustryCategory | "">((profile?.looking_for_category as IndustryCategory) ?? "Creative & Design");
   const [intent, setIntent] = useState((profile?.intent_filter as string) ?? "VC Startup");
   const [step1Error, setStep1Error] = useState("");
@@ -103,7 +105,9 @@ export function OnboardingForm({
         <input type="hidden" name="looking_for_title" value={selectedTraits.join(", ") || "Technical Co-Founder"} />
         <input type="hidden" name="linkedin_url" value={githubUrl} />
         <input type="hidden" name="phone_number" value="" />
-        <input type="hidden" name="location" value="Remote" />
+        <input type="hidden" name="location" value={city.trim() || "Remote"} />
+        <input type="hidden" name="college_name" value={collegeName.trim()} />
+        <input type="hidden" name="city" value={city.trim()} />
         <input type="hidden" name="pace" value={sliderValues.pace} />
         <input type="hidden" name="comms" value={sliderValues.comms} />
         <input type="hidden" name="risk" value={sliderValues.risk} />
@@ -256,6 +260,38 @@ export function OnboardingForm({
               <p style={{ fontSize: "11px", color: "var(--dim)", marginTop: "4px" }}>
                 Displayed on your Discover card and public builder marquee.
               </p>
+            </div>
+
+            {/* College & City (optional, unlocks Campus/City Hackathon matching) */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "20px" }}>
+              <div>
+                <label className="label" htmlFor="college-name">
+                  College / University (optional)
+                </label>
+                <input
+                  id="college-name"
+                  className="input"
+                  value={collegeName}
+                  onChange={(e) => setCollegeName(e.target.value)}
+                  placeholder="e.g. IIT Bombay, VJTI, MIT"
+                  maxLength={100}
+                  suppressHydrationWarning
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="city">
+                  City (optional)
+                </label>
+                <input
+                  id="city"
+                  className="input"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="e.g. Mumbai, Bengaluru, NYC"
+                  maxLength={80}
+                  suppressHydrationWarning
+                />
+              </div>
             </div>
 
             {/* Spoken Languages */}
