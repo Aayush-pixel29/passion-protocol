@@ -29,12 +29,14 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [showReciprocalOnly, setShowReciprocalOnly] = useState(false);
+  const [showProofOnly, setShowProofOnly] = useState(false);
   const [showProModal, setShowProModal] = useState<string | null>(null);
 
   const filtered = local.filter((c) => {
     if (hidden.has(c.profile.id)) return false;
     if (categoryFilter !== "all" && c.profile.industry_category !== categoryFilter) return false;
     if (showReciprocalOnly && !c.reciprocalMatch) return false;
+    if (showProofOnly && !c.profile.linkedin_url?.trim()) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchesSearch = 
@@ -146,6 +148,24 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
               }}
             >
               {showReciprocalOnly ? "✓ Mutual Prefs Only" : "⭐ Top Matches Only"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowProofOnly(!showProofOnly)}
+              style={{
+                padding: "9px 18px",
+                borderRadius: "9999px",
+                fontSize: "13px",
+                fontWeight: 700,
+                background: showProofOnly ? "rgba(16, 185, 129, 0.12)" : "var(--surface-inset, #f4f3ee)",
+                border: `1px solid ${showProofOnly ? "rgba(16, 185, 129, 0.45)" : "var(--stroke, #e5e3db)"}`,
+                color: showProofOnly ? "#059669" : "var(--muted, #4b5563)",
+                cursor: "pointer",
+                transition: "all 0.15s ease",
+              }}
+            >
+              {showProofOnly ? "✓ Proof Linked Only" : "🛡️ Proof Linked Only"}
             </button>
 
             {/* In-Line Pro Filter Trigger */}
@@ -297,7 +317,7 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
               gap: 4,
             }}
           >
-            <span>View Pro Plans ($7.99/mo)</span>
+            <span>View Pro Plans (from $7.99/mo)</span>
             <span>&rarr;</span>
           </Link>
         </div>
@@ -312,7 +332,7 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: "28px" }}>
-          {filtered.map((card, index) => {
+          {filtered.map((card) => {
             const accepted = card.connectStatus === "accepted";
             const outgoing = card.connectStatus === "outgoing_pending";
             const incoming = card.connectStatus === "incoming_pending";
@@ -322,6 +342,7 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
             return (
               <ExpandableProfileCard
                 key={card.profile.id}
+                badge={card.profile.linkedin_url?.trim() ? "✓ PROOF LINKED" : "SELF-REPORTED"}
                 title={card.profile.codename}
                 subtitle={formatRoleWithIcon(card.profile.industry_category, card.profile.professional_title)}
                 description={card.profile.bio || undefined}
@@ -517,7 +538,7 @@ export function DiscoverGrid({ cards, allCategories }: { cards: DiscoverCard[]; 
                     boxShadow: "0 4px 16px rgba(255, 61, 110, 0.35)",
                   }}
                 >
-                  <span>Start Free Trial ($7.99)</span>
+                  <span>View Pro Plans (from $7.99/mo)</span>
                   <span>&rarr;</span>
                 </Link>
               </div>

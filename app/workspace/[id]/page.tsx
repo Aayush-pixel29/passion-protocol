@@ -30,7 +30,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
       contract_type: "5050_revenue",
       revenue_split_a: 50,
       revenue_split_b: 50,
-      platform_fee_pct: 5,
+      platform_fee_pct: 20,
       created_at: new Date().toISOString(),
     };
     partnerProfile = {
@@ -41,7 +41,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
       industry_category: "Software & IT",
       location: "San Francisco, CA",
       bio: "Building resilient AI agents, zero-knowledge microservices, and high-frequency backend pipelines.",
-      payment_link: "https://buy.stripe.com/demo_elena_protocol",
+      payment_link: null,
     };
   } else {
     const { data: contract } = await supabase
@@ -120,7 +120,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="site" style={{ minHeight: "100vh", background: "var(--bg)", display: "flex", flexDirection: "column" }}>
-      <SiteHeader current="messages" signedIn />
+      <SiteHeader current="workspaces" signedIn />
       <main style={{ maxWidth: "1200px", width: "100%", margin: "0 auto", padding: "24px 20px 60px", boxSizing: "border-box", flex: 1 }}>
         <WorkspaceBoard
           contract={row}

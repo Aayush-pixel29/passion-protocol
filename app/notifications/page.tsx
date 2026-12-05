@@ -5,7 +5,8 @@ import { NotificationsFeed } from "@/components/NotificationsFeed";
 
 export default async function NotificationsPage() {
   const { user, profile, supabase } = await getOwnProfile();
-  if (!user || !profile) redirect("/login");
+  if (!user) redirect("/login");
+  if (!profile?.onboarding_complete) redirect("/onboarding");
 
   // 1. Fetch pending inbound connection requests
   const { data: rawConnects } = await supabase
@@ -28,10 +29,12 @@ export default async function NotificationsPage() {
   rawConnects?.forEach(c => senderIds.add(c.from_id));
   rawContracts?.forEach(c => senderIds.add(c.proposed_by));
 
-  const { data: senders } = await supabase
-    .from("profiles")
-    .select("id, codename, professional_title, industry_category")
-    .in("id", Array.from(senderIds));
+  const { data: senders } = senderIds.size > 0
+    ? await supabase
+        .from("profiles")
+        .select("id, codename, professional_title, industry_category")
+        .in("id", Array.from(senderIds))
+    : { data: [] };
 
   const senderMap = new Map();
   senders?.forEach(s => senderMap.set(s.id, s));
@@ -60,7 +63,7 @@ export default async function NotificationsPage() {
   return (
     <div className="site">
       <SiteHeader current="notifications" signedIn />
-      <main className="wrap" style={{ maxWidth: 800 }}>
+      <main className="wrap" style={{ maxWidth: 800, padding: "36px 24px 80px" }}>
         <div className="page-intro">
           <h2>Notifications</h2>
           <p className="sub">Manage connection requests, contract proposals, and system alerts.</p>

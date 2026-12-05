@@ -119,7 +119,10 @@ function AuthFormInner() {
     }
   }
 
+  const isDev = process.env.NODE_ENV === "development";
+
   async function handleQuickDemoLogin() {
+    if (!isDev) return;
     setPending(true);
     setError("");
     setMessage("");
@@ -529,32 +532,34 @@ function AuthFormInner() {
         </motion.div>
 
         {/* Local Dev Demo Fast Sign-In */}
-        <motion.div variants={itemVariants} suppressHydrationWarning style={{ marginTop: "8px" }}>
-          <button
-            type="button"
-            suppressHydrationWarning
-            disabled={pending}
-            onClick={handleQuickDemoLogin}
-            style={{
-              background: "var(--surface-inset)",
-              border: "1px dashed var(--stroke)",
-              borderRadius: "var(--radius-md)",
-              padding: "9px 12px",
-              fontSize: "12px",
-              fontWeight: 600,
-              color: "var(--accent)",
-              cursor: pending ? "wait" : "pointer",
-              width: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "6px",
-              transition: "all 0.15s ease",
-            }}
-          >
-            ⚡ {pending ? "Signing in…" : "1-Click Instant Demo Login (dev.arjun@example.com)"}
-          </button>
-        </motion.div>
+        {isDev && (
+          <motion.div variants={itemVariants} suppressHydrationWarning style={{ marginTop: "8px" }}>
+            <button
+              type="button"
+              suppressHydrationWarning
+              disabled={pending}
+              onClick={handleQuickDemoLogin}
+              style={{
+                background: "var(--surface-inset)",
+                border: "1px dashed var(--stroke)",
+                borderRadius: "var(--radius-md)",
+                padding: "9px 12px",
+                fontSize: "12px",
+                fontWeight: 600,
+                color: "var(--accent)",
+                cursor: pending ? "wait" : "pointer",
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "6px",
+                transition: "all 0.15s ease",
+              }}
+            >
+              ⚡ {pending ? "Signing in…" : "1-Click Instant Demo Login (dev.arjun@example.com)"}
+            </button>
+          </motion.div>
+        )}
       </form>
     </motion.div>
   );

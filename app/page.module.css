@@ -196,7 +196,7 @@
 /* Floating product chips */
 .floatCard {
   position: absolute;
-  z-index: 3;
+  z-index: 1;
   display: none;
   padding: 12px 14px;
   border-radius: 14px;
@@ -208,19 +208,19 @@
 }
 
 .floatLeft {
-  top: 210px;
-  left: max(24px, calc(50% - 640px));
+  top: 190px;
+  left: max(16px, calc(50% - 690px));
 }
 
 .floatLeftLow {
-  top: 380px;
-  left: max(60px, calc(50% - 600px));
+  top: 430px;
+  left: max(16px, calc(50% - 690px));
   animation-delay: -2s;
 }
 
 .floatRight {
-  top: 260px;
-  right: max(24px, calc(50% - 640px));
+  top: 250px;
+  right: max(16px, calc(50% - 690px));
   display: none;
   align-items: center;
   gap: 12px;
@@ -292,7 +292,7 @@
   50% { transform: translateY(-10px); }
 }
 
-@media (min-width: 1240px) {
+@media (min-width: 1400px) {
   .floatLeft,
   .floatLeftLow {
     display: block;

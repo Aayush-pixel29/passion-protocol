@@ -229,6 +229,17 @@ svg {
   font-weight: 600;
 }
 
+.nav a.primary-btn {
+  color: #ffffff;
+  background-color: var(--accent);
+  padding: 8px 16px;
+}
+
+.nav a.primary-btn:hover {
+  color: #ffffff;
+  background-color: var(--accent-hover);
+}
+
 /* --- Buttons --- */
 button,
 .primary-btn,

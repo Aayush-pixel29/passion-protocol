@@ -158,6 +158,7 @@ export function MacOSWorkspaceSidebar({
                 style={{
                   width: "28px",
                   height: "28px",
+                  padding: 0,
                   borderRadius: "8px",
                   background: "var(--accent)",
                   color: "#fff",
@@ -182,6 +183,7 @@ export function MacOSWorkspaceSidebar({
               style={{
                 width: "28px",
                 height: "28px",
+                padding: 0,
                 borderRadius: "8px",
                 background: "var(--surface-inset)",
                 color: "var(--muted)",

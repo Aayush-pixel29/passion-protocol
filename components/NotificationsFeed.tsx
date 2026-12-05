@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { respondToConnect, respondToPartnership } from "@/lib/actions";
 
 
@@ -14,18 +16,32 @@ export function NotificationsFeed({ connects, contracts, roleMatches, }: {
   roleMatches: any[];
 
 }) {
+  const router = useRouter();
   const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
-  const handleConnect = async (requestId: string, status: "accepted" | "declined") => {
+  const handleConnect = async (requestId: string, fromUserId: string, status: "accepted" | "declined") => {
+    setError("");
     setLoading(requestId);
-    await respondToConnect(requestId, status);
-    window.location.reload();
+    const res = await respondToConnect(fromUserId, status);
+    setLoading(null);
+    if (res?.error) {
+      setError(res.error);
+      return;
+    }
+    router.refresh();
   };
 
   const handleContract = async (contractId: string, status: "accepted" | "declined") => {
+    setError("");
     setLoading(contractId);
-    await respondToPartnership(contractId, status);
-    window.location.reload();
+    const res = await respondToPartnership(contractId, status);
+    setLoading(null);
+    if (res?.error) {
+      setError(res.error);
+      return;
+    }
+    router.refresh();
   };
 
   if (connects.length === 0 && contracts.length === 0 && roleMatches.length === 0) {
@@ -39,6 +55,22 @@ export function NotificationsFeed({ connects, contracts, roleMatches, }: {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
+      {error && (
+        <div
+          role="alert"
+          style={{
+            padding: "12px 16px",
+            borderRadius: 12,
+            background: "var(--danger-bg, rgba(239, 68, 68, 0.12))",
+            border: "1px solid var(--danger-border, rgba(239, 68, 68, 0.35))",
+            color: "var(--danger, #f87171)",
+            fontSize: 14,
+            fontWeight: 600,
+          }}
+        >
+          {error}
+        </div>
+      )}
       
       {/* Contracts */}
       {contracts.length > 0 && (
@@ -99,10 +131,10 @@ export function NotificationsFeed({ connects, contracts, roleMatches, }: {
                   </p>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="pill-btn skip" onClick={() => handleConnect(req.id, "declined")} disabled={loading !== null} style={{ padding: "8px 16px" }}>
+                  <button className="pill-btn skip" onClick={() => handleConnect(req.id, req.from_id, "declined")} disabled={loading !== null} style={{ padding: "8px 16px" }}>
                     Decline
                   </button>
-                  <button className="pill-btn" onClick={() => handleConnect(req.id, "accepted")} disabled={loading !== null} style={{ background: "var(--accent-emerald)", color: "#000", fontWeight: 700, padding: "8px 16px" }}>
+                  <button className="pill-btn" onClick={() => handleConnect(req.id, req.from_id, "accepted")} disabled={loading !== null} style={{ background: "var(--accent-emerald)", color: "#000", fontWeight: 700, padding: "8px 16px" }}>
                     {loading === req.id ? "..." : "Accept"}
                   </button>
                 </div>
@@ -123,9 +155,12 @@ export function NotificationsFeed({ connects, contracts, roleMatches, }: {
               <h4 style={{ margin: "0 0 8px", fontSize: 16, color: "var(--text-bright)" }}>
                 Role Match Detected!
               </h4>
-              <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>
+              <p style={{ margin: "0 0 14px", fontSize: 14, color: "var(--muted)" }}>
                 {roleMatches.length} operators recently joined who are looking for someone in your category. Head over to the Discover page to check them out!
               </p>
+              <Link href="/discover" className="primary-btn sm" style={{ textDecoration: "none" }}>
+                Browse Discover Deck &rarr;
+              </Link>
             </div>
           </div>
         </section>

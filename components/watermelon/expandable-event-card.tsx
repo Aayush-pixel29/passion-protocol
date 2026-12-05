@@ -43,10 +43,39 @@ export interface ExpandableProfileCardProps {
   isPending?: boolean;
 }
 
+function getProofBadge(
+  url?: string
+): { verified: true; label: string; href: string } | { verified: false } {
+  const raw = (url || "").trim();
+  if (!raw) return { verified: false };
+  try {
+    const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return { verified: false };
+    }
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!host.includes(".")) return { verified: false };
+    const label =
+      host === "github.com" || host.endsWith(".github.com")
+        ? "GitHub"
+        : host === "linkedin.com" || host.endsWith(".linkedin.com")
+        ? "LinkedIn"
+        : host === "figma.com" || host.endsWith(".figma.com")
+        ? "Figma"
+        : host === "x.com" || host === "twitter.com"
+        ? "X"
+        : "Portfolio";
+    return { verified: true, label, href: parsed.toString() };
+  } catch {
+    return { verified: false };
+  }
+}
+
 export function ExpandableProfileCard({
   imageSrc,
   avatarComponent,
-  badge = "⚡ VERIFIED OPERATOR",
+  badge = "SELF-REPORTED 4D",
   title = "OPERATOR_01",
   subtitle = "Software & IT · Seeking Creative & Design",
   description = "Building next-generation distributed systems and high-throughput microservices.",
@@ -67,8 +96,8 @@ export function ExpandableProfileCard({
   isPending = false,
 }: ExpandableProfileCardProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const layoutId = `expandable-operator-card-${title.replace(/\s+/g, "-")}`;
   const isHighSynergy = score >= 90;
+  const proof = getProofBadge(githubUrl || websiteUrl);
 
   return (
     <>
@@ -184,6 +213,61 @@ export function ExpandableProfileCard({
 
         {/* 4D Working Rhythm Wave Graph */}
         <VibeGraph vibe={vibe} variant="wave" height={70} />
+
+        {/* Trust Signal Row: Proof-of-Work vs Self-Reported 4D */}
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+          {proof.verified ? (
+            <a
+              href={proof.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                padding: "3px 9px",
+                borderRadius: "9999px",
+                background: "rgba(16, 185, 129, 0.12)",
+                border: "1px solid rgba(16, 185, 129, 0.3)",
+                color: "#059669",
+                fontSize: "11px",
+                fontWeight: 700,
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+              }}
+            >
+              <span>✓ {proof.label} Proof Linked</span>
+              <RxArrowTopRight size={11} />
+            </a>
+          ) : (
+            <span
+              style={{
+                padding: "3px 9px",
+                borderRadius: "9999px",
+                background: "rgba(245, 158, 11, 0.1)",
+                border: "1px solid rgba(245, 158, 11, 0.28)",
+                color: "#b45309",
+                fontSize: "11px",
+                fontWeight: 700,
+              }}
+            >
+              ⚠ No Proof Link Yet
+            </span>
+          )}
+          <span
+            style={{
+              padding: "3px 9px",
+              borderRadius: "9999px",
+              background: "var(--surface-inset)",
+              border: "1px solid var(--stroke)",
+              color: "var(--dim)",
+              fontSize: "10.5px",
+              fontWeight: 600,
+            }}
+          >
+            4D Self-Reported · Test via 48h Trial
+          </span>
+        </div>
 
         {/* Languages & Category Badges */}
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
@@ -468,10 +552,22 @@ export function ExpandableProfileCard({
                     )}
 
                     {githubUrl && (
-                      <DataRow icon={<LinkIcon size={16} />} label="Developer GitHub / Profile">
-                        <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--accent)" }}>
-                          {githubUrl}
-                        </span>
+                      <DataRow icon={<LinkIcon size={16} />} label="Public Proof-of-Work">
+                        {proof.verified ? (
+                          <a
+                            href={proof.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ fontSize: "12px", fontWeight: 700, color: "var(--accent)", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                          >
+                            <span>{proof.label} ({githubUrl})</span>
+                            <RxArrowTopRight size={12} />
+                          </a>
+                        ) : (
+                          <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--accent)" }}>
+                            {githubUrl}
+                          </span>
+                        )}
                       </DataRow>
                     )}
                   </div>

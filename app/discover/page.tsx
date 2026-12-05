@@ -12,13 +12,12 @@ export default async function DiscoverPage() {
     redirect("/onboarding");
   }
 
-  // Execute all discovery queries in parallel.
-  // We use the cached `loadCompletedOperators` to skip full table scans for the pool.
+  // Execute all discovery queries in parallel using the authenticated server client.
   const [
     pool,
     { data: connects },
   ] = await Promise.all([
-    loadCompletedOperators(),
+    loadCompletedOperators(supabase),
     supabase.from("connect_requests").select("from_id, to_id, status").or(`from_id.eq.${user.id},to_id.eq.${user.id}`),
   ]);
 

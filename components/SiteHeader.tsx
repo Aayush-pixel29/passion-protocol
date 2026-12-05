@@ -57,6 +57,20 @@ export function SiteHeader({ current, signedIn }: Props) {
                 Messages
               </Link>
               <Link 
+                href="/workspaces" 
+                className={current === "workspaces" ? "active" : ""}
+                aria-current={current === "workspaces" ? "page" : undefined}
+              >
+                Workspaces
+              </Link>
+              <Link 
+                href="/notifications" 
+                className={current === "notifications" ? "active" : ""}
+                aria-current={current === "notifications" ? "page" : undefined}
+              >
+                Alerts
+              </Link>
+              <Link 
                 href="/profile" 
                 className={current === "profile" ? "active" : ""}
                 aria-current={current === "profile" ? "page" : undefined}

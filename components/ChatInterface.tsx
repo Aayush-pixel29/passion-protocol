@@ -59,6 +59,7 @@ export function ChatInterface({
   const [messages, setMessages] = useState<Message[]>([]);
   const [contracts, setContracts] = useState<PartnershipContract[]>([]);
   const [inputText, setInputText] = useState("");
+  const [chatError, setChatError] = useState("");
   const [isPending, startTransition] = useTransition();
   const [showPropose, setShowPropose] = useState(false);
   const [showIntelDrawer, setShowIntelDrawer] = useState(false);
@@ -166,11 +167,17 @@ export function ChatInterface({
     const raw = textToSend || inputText;
     if (!raw.trim() || !activePartner) return;
     const txt = raw.trim();
+    setChatError("");
     setInputText("");
     setShowEmojiPicker(false);
 
     startTransition(async () => {
       const result = await sendMessage(activePartner.partner.id, txt);
+      if (result.error) {
+        setChatError(result.error);
+        setInputText(txt);
+        return;
+      }
       if (result.message) {
         setMessages((prev) =>
           prev.some((m) => m.id === result.message!.id) ? prev : [...prev, result.message!]
@@ -182,9 +189,13 @@ export function ChatInterface({
   const submitContract = (formData: FormData) => {
     formData.append("connect_request_id", activePartner!.connect_request_id);
     formData.append("proposed_to", activePartner!.partner.id);
+    setChatError("");
     startTransition(async () => {
       const res = await proposePartnership(formData);
-      if (res?.error) alert(res.error);
+      if (res?.error) {
+        setChatError(res.error);
+        return;
+      }
       if (res?.contract) {
         setContracts((prev) => (prev.some((c) => c.id === res.contract!.id) ? prev : [...prev, res.contract!]));
       }
@@ -193,10 +204,12 @@ export function ChatInterface({
   };
 
   const handleContractResponse = (contractId: string, decision: "accepted" | "declined") => {
+    setChatError("");
     startTransition(async () => {
       const res = await respondToPartnership(contractId, decision);
-      if (res?.error) alert(res.error);
-      else {
+      if (res?.error) {
+        setChatError(res.error);
+      } else {
         setContracts((prev) => prev.map((c) => (c.id === contractId ? { ...c, status: decision } : c)));
       }
     });
@@ -633,7 +646,7 @@ export function ChatInterface({
                       {activePartner.partner.industry_category || "Co-Founder"} · {activePartner.partner.location || "Global Remote"}
                     </span>
                     <span style={{ fontSize: "10px", color: "#10b981", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "3px" }}>
-                      ● Realtime P2P
+                      ● Live Sync
                     </span>
                   </div>
                 </div>
@@ -745,7 +758,7 @@ export function ChatInterface({
                     </span>
                   </div>
                   <span style={{ fontSize: "10px", color: "var(--dim)", fontFamily: "var(--font-mono)" }}>
-                    Encrypted Protocol v2.4
+                    Private Match Channel
                   </span>
                 </div>
 
@@ -1013,6 +1026,44 @@ export function ChatInterface({
                 )}
               </AnimatePresence>
 
+              {chatError && (
+                <div
+                  role="alert"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    marginBottom: "8px",
+                    padding: "8px 14px",
+                    borderRadius: "10px",
+                    background: "var(--danger-bg, rgba(239, 68, 68, 0.12))",
+                    border: "1px solid var(--danger-border, rgba(239, 68, 68, 0.35))",
+                    color: "var(--danger, #f87171)",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                  }}
+                >
+                  <span>{chatError}</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss error"
+                    onClick={() => setChatError("")}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "inherit",
+                      cursor: "pointer",
+                      padding: "2px",
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
               {/* Clean Input Dock */}
               <div
                 style={{
@@ -1096,11 +1147,13 @@ export function ChatInterface({
                   style={{
                     width: "32px",
                     height: "32px",
+                    padding: 0,
+                    flexShrink: 0,
                     borderRadius: "50%",
                     background: inputText.trim()
                       ? "linear-gradient(135deg, var(--accent) 0%, #e11d48 100%)"
                       : "var(--surface)",
-                    color: inputText.trim() ? "#ffffff" : "var(--dim)",
+                    color: inputText.trim() ? "#ffffff" : "var(--muted)",
                     border: `1px solid ${inputText.trim() ? "transparent" : "var(--stroke)"}`,
                     display: "flex",
                     alignItems: "center",

@@ -77,63 +77,68 @@ export async function getOwnProfile() {
   };
 }
 
-import { unstable_cache } from "next/cache";
-
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 
 /**
- * loadCompletedOperators — fetches all onboarded profiles, vibes, and projects.
- * Cached for 60 seconds so we don't spam Supabase on every page load.
- * This is the key performance optimization: instead of querying the database
- * fresh on every single page navigation, we serve cached results.
+ * loadCompletedOperators — fetches all onboarded profiles, vibes, and projects
+ * using the authenticated server client so Postgres RLS allows reads.
  */
-export const loadCompletedOperators = unstable_cache(
-  async () => {
-    const supabase = createPlainClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
-    const { data: profiles } = await supabase
+export async function loadCompletedOperators(
+  supabaseClient?: Awaited<ReturnType<typeof createClient>>
+) {
+  const supabase = supabaseClient ?? (await createClient());
+
+  const [
+    { data: profiles },
+    { data: vibes },
+    { data: projects },
+  ] = await Promise.all([
+    supabase
       .from("profiles")
       .select(PROFILE_SELECT)
-      .eq("onboarding_complete", true);
+      .eq("onboarding_complete", true),
+    supabase.from("vibe_answers").select("user_id, pace, comms, risk, energy"),
+    supabase.from("projects").select("*"),
+  ]);
 
-    const { data: vibes } = await supabase.from("vibe_answers").select("user_id, pace, comms, risk, energy");
-    const { data: projects } = await supabase.from("projects").select("*");
+  const vibeByUser = new Map<string, VibeAnswers>();
+  for (const row of vibes ?? []) {
+    vibeByUser.set(row.user_id, {
+      pace: row.pace,
+      comms: row.comms,
+      risk: row.risk,
+      energy: row.energy,
+    });
+  }
 
-    const vibeByUser = new Map<string, VibeAnswers>();
-    for (const row of vibes ?? []) {
-      vibeByUser.set(row.user_id, {
-        pace: row.pace,
-        comms: row.comms,
-        risk: row.risk,
-        energy: row.energy,
-      });
-    }
+  const projectByUser = new Map<string, import("@/lib/types").Project>();
+  for (const row of projects ?? []) {
+    projectByUser.set(row.user_id, row);
+  }
 
-    const projectByUser = new Map<string, import("@/lib/types").Project>();
-    for (const row of projects ?? []) {
-      projectByUser.set(row.user_id, row);
-    }
+  return (profiles ?? [])
+    .map((p) => asProfile(p))
+    .filter((p): p is Profile & { industry_category: string; professional_title: string; looking_for_category: string; looking_for_title: string } =>
+      Boolean(p.industry_category && p.professional_title && p.looking_for_category && p.looking_for_title)
+    )
+    .flatMap((profile) => {
+      const vibe = vibeByUser.get(profile.id);
+      const project = projectByUser.get(profile.id) ?? null;
+      return vibe ? [{ profile, vibe, project }] : [];
+    });
+}
 
-    return (profiles ?? [])
-      .map((p) => asProfile(p))
-      .filter((p): p is Profile & { industry_category: string; professional_title: string; looking_for_category: string; looking_for_title: string } =>
-        Boolean(p.industry_category && p.professional_title && p.looking_for_category && p.looking_for_title)
-      )
-      .flatMap((profile) => {
-        const vibe = vibeByUser.get(profile.id);
-        const project = projectByUser.get(profile.id) ?? null;
-        return vibe ? [{ profile, vibe, project }] : [];
-      });
-  },
-  ["completed-operators"],
-  { revalidate: 60 } // Cache for 60 seconds
-);
-
-// Fetch a handful of completed profiles for the public sneak-peek marquee
+// Fetch a handful of completed profiles for the public sneak-peek marquee (strictly non-PII fields)
 export async function loadSneakPeekProfiles(): Promise<Array<{ codename: string; professional_title: string; industry_category: string; intent_filter: string | null }>> {
-  const supabase = await createClient();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabase =
+    url && serviceKey && !serviceKey.includes("your-service-role")
+      ? createPlainClient(url, serviceKey, {
+          auth: { autoRefreshToken: false, persistSession: false },
+        })
+      : await createClient();
+
   const { data } = await supabase
     .from("profiles")
     .select("codename, professional_title, industry_category, intent_filter")

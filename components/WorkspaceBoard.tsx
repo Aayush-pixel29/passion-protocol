@@ -60,7 +60,7 @@ const DEFAULT_TASKS: WorkspaceTask[] = [
     ai_verification: {
       score: 100,
       status: "passed",
-      summary: "Verified: Schema adheres to 3NF, all tables have active RLS policies, 0 SQL injection vectors found.",
+      summary: "Demo milestone: Schema normalized with active RLS policies.",
       checks: [
         { name: "Schema Normalization", passed: true, details: "Foreign keys and indices established." },
         { name: "RLS Security Policies", passed: true, details: "Zero unauthenticated read/write leaks." },
@@ -355,51 +355,112 @@ export function WorkspaceBoard({
     setShowAddTask(false);
   }
 
-  // Trigger AI Pod Verification simulation
+  // Deterministic deliverable verification (validates link, host, notes, and partner sign-off)
   function handleRunAIVerification(task: WorkspaceTask) {
-    setIsVerifyingAI(true);
-    setTimeout(() => {
-      const score = Math.floor(Math.random() * 6) + 95; // 95..100
-      const verificationData = {
-        score,
-        status: "passed" as const,
-        summary: `Passion AI Pod Verifier: Confirmed 100% adherence to milestone contract acceptance criteria. Passed 4 security & RLS checks, zero critical vulnerabilities, 0 layout shifts.`,
-        checks: [
-          { name: "Milestone Acceptance Criteria", passed: true, details: "All required deliverables accounted for." },
-          { name: "Code Security & Supabase RLS", passed: true, details: "Zero exposed API keys, strict RLS enforced." },
-          { name: "UI & Design System Alignment", passed: true, details: "Clean 8px spacing tokens & responsive layout." },
-          { name: "Build & Regression Test Sanity", passed: true, details: "298 / 298 tests passed cleanly." },
-        ],
-        verified_at: new Date().toISOString(),
-      };
-      const dUrl = proofUrl || task.deliverable_url || "https://github.com/passion-protocol/mvp-core";
-      const dNotes = proofNotes || task.deliverable_notes || "Submitted code deliverables and schema.";
+    setError("");
+    const dUrl = (proofUrl || task.deliverable_url || "").trim();
+    const dNotes = (proofNotes || task.deliverable_notes || "").trim();
 
-      const updated: WorkspaceTask = {
-        ...task,
-        status: "review",
-        deliverable_url: dUrl,
-        deliverable_notes: dNotes,
-        ai_verification: verificationData,
-      };
-
-      setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
-      setIsVerifyingAI(false);
-      setSelectedTaskForProof(null);
-      setProofUrl("");
-      setProofNotes("");
-
-      if (!isDemo) {
-        startTransition(async () => {
-          await updateWorkspaceTask(task.id, contractId, {
-            status: "review",
-            deliverable_url: dUrl,
-            deliverable_notes: dNotes,
-            ai_verification: verificationData,
-          });
-        });
+    let parsedUrl: URL | null = null;
+    try {
+      const candidate = new URL(dUrl);
+      if (candidate.protocol === "https:") {
+        parsedUrl = candidate;
       }
-    }, 1200);
+    } catch {
+      parsedUrl = null;
+    }
+
+    if (!parsedUrl) {
+      setError("Please enter a valid https:// URL for your deliverable proof.");
+      return;
+    }
+
+    const hostname = parsedUrl.hostname.toLowerCase();
+    const recognizedHosts = [
+      "github.com",
+      "gitlab.com",
+      "figma.com",
+      "vercel.app",
+      "notion.so",
+      "loom.com",
+      "linear.app",
+      "codepen.io",
+      "youtu.be",
+      "youtube.com",
+    ];
+    const isRecognizedHost = recognizedHosts.some(
+      (domain) => hostname === domain || hostname.endsWith(`.${domain}`)
+    );
+    const hasDetailedNotes = dNotes.length >= 15;
+    const isPartnerApproved = Boolean(task.approved_by_partner);
+
+    const checks = [
+      {
+        name: "Valid HTTPS Deliverable Link",
+        passed: true,
+        details: `Verified HTTPS link (${hostname}).`,
+      },
+      {
+        name: "Recognized Builder Host",
+        passed: isRecognizedHost,
+        details: isRecognizedHost
+          ? `Hosted on ${hostname}.`
+          : `Custom domain (${hostname}) — verify access manually.`,
+      },
+      {
+        name: "Implementation Notes",
+        passed: hasDetailedNotes,
+        details: hasDetailedNotes
+          ? `${dNotes.length} characters of verification context provided.`
+          : "Add at least 15 characters describing what you shipped.",
+      },
+      {
+        name: "Partner Dual Sign-Off",
+        passed: isPartnerApproved,
+        details: isPartnerApproved
+          ? "Approved by co-founder."
+          : "Awaiting co-founder review and manual approval.",
+      },
+    ];
+
+    const passedCount = checks.filter((c) => c.passed).length;
+    const score = Math.round((passedCount / checks.length) * 100);
+    const verificationData = {
+      score,
+      status: (passedCount >= 2 ? "passed" : "warnings") as "passed" | "warnings",
+      summary: `Deliverable Checks: ${passedCount}/${checks.length} checks passed (${score}%). ${
+        isPartnerApproved ? "Partner approved." : "Ready for co-founder review."
+      }`,
+      checks,
+      verified_at: new Date().toISOString(),
+    };
+
+    const updated: WorkspaceTask = {
+      ...task,
+      status: "review",
+      deliverable_url: dUrl,
+      deliverable_notes: dNotes || null,
+      ai_verification: verificationData,
+    };
+
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
+    setIsVerifyingAI(false);
+    setSelectedTaskForProof(null);
+    setProofUrl("");
+    setProofNotes("");
+
+    if (!isDemo) {
+      startTransition(async () => {
+        const res = await updateWorkspaceTask(task.id, contractId, {
+          status: "review",
+          deliverable_url: dUrl,
+          deliverable_notes: dNotes || null,
+          ai_verification: verificationData,
+        });
+        if (res?.error) setError(res.error);
+      });
+    }
   }
 
   // Partner dual sign-off
@@ -559,7 +620,7 @@ export function WorkspaceBoard({
               style={{ padding: "8px 16px", fontSize: "13px" }}
             >
               <Plus size={14} />
-              <span>+ Assign Task</span>
+              <span>Assign Task</span>
             </button>
           </div>
         </div>
@@ -605,9 +666,25 @@ export function WorkspaceBoard({
         />
 
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "20px" }}>
+          {error && (
+            <div
+              role="alert"
+              style={{
+                padding: "10px 14px",
+                background: "rgba(239, 68, 68, 0.1)",
+                border: "1px solid rgba(239, 68, 68, 0.3)",
+                borderRadius: "10px",
+                color: "#ef4444",
+                fontSize: "12px",
+                fontWeight: 600,
+              }}
+            >
+              {error}
+            </div>
+          )}
           {/* 2. TAB CONTENT 1: SPRINT KANBAN & TASK ASSIGNMENT MANAGEMENT */}
           {activeTab === "kanban" && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "16px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "14px" }}>
           {[
             { key: "todo", label: "To Do / Backlog", color: "#64748b" },
             { key: "in_progress", label: "In Progress / Sprinted", color: "#0ea5e9" },
@@ -751,6 +828,7 @@ export function WorkspaceBoard({
                           <button
                             type="button"
                             onClick={() => {
+                              setError("");
                               setSelectedTaskForProof(task);
                               setProofUrl(task.deliverable_url || "");
                               setProofNotes(task.deliverable_notes || "");
@@ -1117,7 +1195,20 @@ export function WorkspaceBoard({
             </div>
           </div>
 
-          {partnerPaymentLink && (
+          {isDemo && (
+            <div style={{ padding: "14px", background: "var(--surface-inset)", borderRadius: "12px", border: "1px dashed var(--stroke)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+              <div>
+                <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", display: "block" }}>
+                  Partner Settlement (Demo Preview)
+                </span>
+                <span style={{ fontSize: "13px", color: "var(--muted)" }}>
+                  Demo preview link (no real charge) — real workspaces route payouts to the partner&apos;s connected Stripe account.
+                </span>
+              </div>
+            </div>
+          )}
+
+          {!isDemo && partnerPaymentLink && (
             <div style={{ padding: "14px", background: "var(--surface-inset)", borderRadius: "12px", border: "1px solid var(--stroke)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
               <div>
                 <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", display: "block" }}>
@@ -1434,14 +1525,20 @@ export function WorkspaceBoard({
                   <textarea
                     value={proofNotes}
                     onChange={(e) => setProofNotes(e.target.value)}
-                    placeholder="Describe completed deliverables and how partner/AI should verify..."
+                    placeholder="Describe completed deliverables and how partner should verify..."
                     rows={3}
                     style={{ width: "100%", padding: "10px 12px", borderRadius: "8px", border: "1px solid var(--stroke)", background: "var(--surface-inset)", marginTop: "4px", boxSizing: "border-box" }}
                   />
                 </label>
 
+                {error && (
+                  <p className="error" style={{ margin: 0, padding: "8px 10px", background: "rgba(239, 68, 68, 0.1)", borderRadius: "8px", color: "#ef4444", fontSize: "12px" }}>
+                    {error}
+                  </p>
+                )}
+
                 <div style={{ display: "flex", gap: "10px", marginTop: "12px" }}>
-                  <button type="button" onClick={() => setSelectedTaskForProof(null)} className="outline-btn" style={{ flex: 1, padding: "10px" }}>
+                  <button type="button" onClick={() => { setError(""); setSelectedTaskForProof(null); }} className="outline-btn" style={{ flex: 1, padding: "10px" }}>
                     Cancel
                   </button>
                   <button
@@ -1451,7 +1548,7 @@ export function WorkspaceBoard({
                     className="primary-btn"
                     style={{ flex: 2, padding: "10px", background: "linear-gradient(135deg, var(--accent-2) 0%, var(--accent) 100%)" }}
                   >
-                    {isVerifyingAI ? "AI Inspecting Code & Specs..." : "⚡ Submit & Run AI Verifier"}
+                    {isVerifyingAI ? "Checking Deliverable..." : "⚡ Submit & Verify Deliverable"}
                   </button>
                 </div>
               </div>

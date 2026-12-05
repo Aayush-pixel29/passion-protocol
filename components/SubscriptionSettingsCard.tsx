@@ -1,16 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'motion/react';
 
 interface SubscriptionSettingsCardProps {
   currentTier?: 'starter' | 'pro' | 'syndicate';
 }
 
 export function SubscriptionSettingsCard({ currentTier = 'starter' }: SubscriptionSettingsCardProps) {
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-
   const isPro = currentTier === 'pro';
   const isSyndicate = currentTier === 'syndicate';
 
@@ -74,7 +71,7 @@ export function SubscriptionSettingsCard({ currentTier = 'starter' }: Subscripti
                 boxShadow: '0 4px 14px rgba(255, 61, 110, 0.35)',
               }}
             >
-              <span>Upgrade to Pro ($7.99/mo)</span>
+              <span>Upgrade to Pro (from $7.99/mo)</span>
               <span>→</span>
             </Link>
           ) : (
