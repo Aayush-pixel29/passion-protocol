@@ -12,8 +12,7 @@
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
-    "deploy:vinext": "vinext-cloudflare deploy --warm-cache",
-    "deploy:response-store": "cf deploy --prebuilt --mode production --worker passion-protocol-response-store"
+    "deploy:vinext": "cf deploy --prebuilt --mode production"
   },
   "dependencies": {
     "@cloudflare/workers-response-store": "^1.2.1",
