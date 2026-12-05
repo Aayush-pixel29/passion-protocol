@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, test, expect, assert, runSuites } from './test_framework';
 import { vibeScore, rankMatches } from '../../lib/match';
 import {
@@ -19,6 +20,7 @@ import {
   type Project,
 } from '../../lib/types';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '../..');
 const APP_DIR = path.join(ROOT_DIR, 'app');
 const COMPONENTS_DIR = path.join(ROOT_DIR, 'components');

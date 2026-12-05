@@ -11,10 +11,12 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, test, expect, assert } from './test_framework';
 import { vibeScore } from '../../lib/match';
 import { INDUSTRY_CATEGORIES, CATEGORY_ICONS, formatRoleWithIcon, type VibeAnswers, type IndustryCategory } from '../../lib/types';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '../..');
 const PUBLIC_IMAGES_DIR = path.join(ROOT_DIR, 'public', 'images');
 const APP_DIR = path.join(ROOT_DIR, 'app');

@@ -11,9 +11,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, test, assert, runSuites } from './test_framework';
 import { sanitizeHttpsUrl, isCollegeEmail } from '../../lib/utils';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '../..');
 
 function readRel(relPath: string): string {

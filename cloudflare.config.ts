@@ -7,6 +7,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-05",
     compatibilityFlags: ["nodejs_compat"],
     workersDev: true,
+    previewUrls: true,
     observability: {
       enabled: true,
       logs: {

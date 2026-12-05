@@ -11,8 +11,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, test, expect, assert } from './test_framework';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '../..');
 const GLOBALS_CSS_PATH = path.join(ROOT_DIR, 'app', 'globals.css');
 const LAYOUT_TSX_PATH = path.join(ROOT_DIR, 'app', 'layout.tsx');

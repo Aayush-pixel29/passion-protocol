@@ -13,9 +13,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { runSuites, colors, symbols, type SummaryStats, type SuiteResult } from './test_framework';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEST_DIR = __dirname;
 
 // Known test suites in execution priority order
